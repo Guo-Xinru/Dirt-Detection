@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🤖 Robotic Vacuum Dirt Detection System</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    
+    <style>
+        .upload-area {
+            border: 2px dashed #dee2e6;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .upload-area:hover {
+            border-color: #0d6efd;
+            background-color: #f8f9fa;
+        }
+        .result-image {
+            max-height: 500px;
+            object-fit: contain;
+        }
+        .stats-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <div id="app">
+        <!-- Navigation Bar -->
+        <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+            <div class="container">
+                <span class="navbar-brand mb-0 h1">
+                    <i class="bi bi-robot"></i> Robotic Vacuum Dirt Detection System
+                </span>
+                <span class="navbar-text">
+                    <i class="bi bi-circle-fill" :class="backendStatus ? 'text-success' : 'text-danger'"></i>
+                    {{ backendStatus ? 'Backend Connected' : 'Backend Disconnected' }}
+                </span>
+            </div>
+        </nav>
+
+        <div class="container mt-4">
+            <!-- Title Section -->
+            <div class="row mb-4">
+                <div class="col-12 text-center">
+                    <h2 class="text-primary">You never know how dirty your floor is!</h2>
+                    <p class="text-muted">Upload images for dirt detection</p>
+                </div>
+            </div>
+
+            <div class="row">
+                <!-- Left Side: Upload Area -->
+                <div class="col-lg-6 mb-4">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-header bg-primary text-white">
+                            <h5 class="mb-0"><i class="bi bi-cloud-upload"></i> Image Upload</h5>
+                        </div>
+                        <div class="card-body">
+                            <!-- File Upload Area -->
+                            <div class="upload-area mb-3" @click="triggerFileInput">
+                                <i class="bi bi-cloud-upload fs-1 text-muted mb-3"></i>
+                                <p class="mb-2">Click to select file</p>
+                                <small class="text-muted">Supports JPG, PNG, JPEG formats</small>
+                                <input type="file" ref="fileInput" @change="onFileChange" accept="image/*" style="display: none;">
+                            </div>
+
+                            <!-- Original Image Preview -->
+                            <div v-if="originalImage" class="mb-3">
+                                <h6 class="text-primary">Original Image</h6>
+                                <img :src="originalImage" class="img-fluid rounded shadow-sm result-image">
+                            </div>
+
+                            <!-- Detection Button -->
+                            <button @click="detectImage" :disabled="!selectedFile || loading || !backendStatus" class="btn btn-primary w-100">
+                                <span v-if="loading" class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                {{ loading ? 'Detecting...' : '🔍 Start Detection' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Side: Detection Results -->
+                <div class="col-lg-6 mb-4">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-header bg-success text-white">
+                            <h5 class="mb-0"><i class="bi bi-eye"></i> Detection Results</h5>
+                        </div>
+                        <div class="card-body">
+                            <!-- No Detection State -->
+                            <div v-if="!result && !loading" class="text-center text-muted py-5">
+                                <i class="bi bi-image fs-1 mb-3"></i>
+                                <p>Please upload an image and click detect</p>
+                            </div>
+
+                            <!-- Detection Results -->
+                            <div v-if="result">
+                                <!-- Detection Image -->
+                                <div class="mb-3">
+                                    <h6 class="text-success">Detection Result Image</h6>
+                                    <img v-if="result.annotated_image_base64" 
+                                         :src="'data:image/jpeg;base64,' + result.annotated_image_base64" 
+                                         class="img-fluid rounded shadow-sm result-image">
+                                </div>
+
+                                <!-- Success Message -->
+                                <div class="alert alert-success">
+                                    <i class="bi bi-check-circle"></i> {{ result.message }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Statistics Cards - Only 3 cards -->
+            <div v-if="result" class="row mb-4">
+                <div class="col-md-4 mb-3">
+                    <div class="card stats-card text-center">
+                        <div class="card-body">
+                            <h2 class="mb-1">{{ result.total_detections }}</h2>
+                            <small>Total Detections</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <div class="card bg-warning text-dark text-center">
+                        <div class="card-body">
+                            <h2 class="mb-1">{{ result.class_counts.dirt || 0 }}</h2>
+                            <small>Dirt Spots to Clean</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <div class="card bg-info text-white text-center">
+                        <div class="card-body">
+                            <h2 class="mb-1">{{ getOfficeItemsCount() }}</h2>
+                            <small>Office Items to Avoid</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Precise Coordinate Display -->
+            <div v-if="result" class="row mb-4">
+                <div class="col-12">
+                    <div class="card shadow-sm">
+                        <div class="card-header bg-dark text-white">
+                            <h5 class="mb-0"><i class="bi bi-geo-alt"></i> Precise Coordinate Information</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <!-- Dirt Coordinates -->
+                                <div class="col-md-6 mb-3">
+                                    <h6 class="text-warning">🎯 Dirt Spots Coordinates to Clean</h6>
+                                    <div v-if="getDirtLocations().length > 0" class="bg-light p-3 rounded">
+                                        <div v-for="(dirt, index) in getDirtLocations()" :key="index" class="mb-2">
+                                            <strong>Dirt {{ index + 1 }}:</strong>
+                                            <br>
+                                            <code>Center: ({{ dirt.x.toFixed(0) }}, {{ dirt.y.toFixed(0) }})</code>
+                                            <br>
+                                            <code>Bounding Box: ({{ dirt.bbox.x1.toFixed(0) }}, {{ dirt.bbox.y1.toFixed(0) }}) - ({{ dirt.bbox.x2.toFixed(0) }}, {{ dirt.bbox.y2.toFixed(0) }})</code>
+                                            <br>
+                                            <small class="text-muted">Confidence: {{ (dirt.confidence * 100).toFixed(1) }}%</small>
+                                        </div>
+                                    </div>
+                                    <div v-else class="text-success">
+                                        <i class="bi bi-check-circle"></i> No dirt found, floor is clean
+                                    </div>
+                                </div>
+
+                                <!-- Office Items Coordinates -->
+                                <div class="col-md-6 mb-3">
+                                    <h6 class="text-info">🚧 Office Items Coordinates to Avoid</h6>
+                                    <div v-if="getOfficeItemsLocations().length > 0" class="bg-light p-3 rounded">
+                                        <div v-for="(item, index) in getOfficeItemsLocations()" :key="index" class="mb-2">
+                                            <strong>{{ item.type }} {{ index + 1 }}:</strong>
+                                            <br>
+                                            <code>Center: ({{ item.x.toFixed(0) }}, {{ item.y.toFixed(0) }})</code>
+                                            <br>
+                                            <code>Bounding Box: ({{ item.bbox.x1.toFixed(0) }}, {{ item.bbox.y1.toFixed(0) }}) - ({{ item.bbox.x2.toFixed(0) }}, {{ item.bbox.y2.toFixed(0) }})</code>
+                                            <br>
+                                            <small class="text-muted">Confidence: {{ (item.confidence * 100).toFixed(1) }}%</small>
+                                        </div>
+                                    </div>
+                                    <div v-else class="text-info">
+                                        <i class="bi bi-info-circle"></i> No office items found, free to clean
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="bg-dark text-white text-center py-3 mt-5">
+            <div class="container">
+                <p class="mb-0">© 2025 Robotic Vacuum Dirt Detection System | Based on YOLOv11 + FastAPI + Vue.js</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Vue.js 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    
+    <script>
+        const { createApp } = Vue;
+        
+        createApp({
+            data() {
+                return {
+                    selectedFile: null,
+                    originalImage: null,
+                    result: null,
+                    loading: false,
+                    backendStatus: false,
+                    backendUrl: 'http://127.0.0.1:8001'
+                }
+            },
+            mounted() {
+                this.checkBackendStatus();
+            },
+            methods: {
+                async checkBackendStatus() {
+                    try {
+                        const response = await fetch(`${this.backendUrl}/`);
+                        this.backendStatus = response.ok;
+                    } catch (error) {
+                        this.backendStatus = false;
+                    }
+                },
+                
+                triggerFileInput() {
+                    this.$refs.fileInput.click();
+                },
+                
+                onFileChange(event) {
+                    const file = event.target.files[0];
+                    if (file) {
+                        this.selectedFile = file;
+                        this.result = null;
+                        
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            this.originalImage = e.target.result;
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                },
+                
+                async detectImage() {
+                    if (!this.selectedFile || !this.backendStatus) return;
+                    
+                    this.loading = true;
+                    const formData = new FormData();
+                    formData.append('file', this.selectedFile);
+                    
+                    try {
+                        const response = await fetch(`${this.backendUrl}/detect`, {
+                            method: 'POST',
+                            body: formData
+                        });
+                        
+                        if (response.ok) {
+                            this.result = await response.json();
+                            console.log('Detection results:', this.result);
+                        } else {
+                            alert('Detection failed');
+                        }
+                    } catch (error) {
+                        alert('Detection failed: ' + error.message);
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                
+                // Get dirt location information
+                getDirtLocations() {
+                    if (!this.result?.detections) return [];
+                    return this.result.detections
+                        .filter(det => det.class_name === 'dirt')
+                        .map(det => ({
+                            x: (det.bbox.x1 + det.bbox.x2) / 2,
+                            y: (det.bbox.y1 + det.bbox.y2) / 2,
+                            bbox: det.bbox,
+                            confidence: det.confidence
+                        }));
+                },
+                
+                // Get office items location information
+                getOfficeItemsLocations() {
+                    if (!this.result?.detections) return [];
+                    return this.result.detections
+                        .filter(det => det.class_name !== 'dirt')
+                        .map(det => ({
+                            type: det.class_name,
+                            x: (det.bbox.x1 + det.bbox.x2) / 2,
+                            y: (det.bbox.y1 + det.bbox.y2) / 2,
+                            bbox: det.bbox,
+                            confidence: det.confidence
+                        }));
+                },
+                
+                getOfficeItemsCount() {
+                    if (!this.result?.class_counts) return 0;
+                    return Object.entries(this.result.class_counts)
+                        .filter(([key]) => key !== 'dirt')
+                        .reduce((sum, [, count]) => sum + count, 0);
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

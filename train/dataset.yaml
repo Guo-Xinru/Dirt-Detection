@@ -1,0 +1,27 @@
+# dataset.yaml - for YOLOv11 training
+# This file defines the paths and class names for your custom dataset.
+
+# Root directory for the dataset. Change this to your local dataset path.
+path: /path/to/your/datasets
+
+# Paths to images (relative to 'path' or absolute)
+train: images/train
+val: images/val
+test: images/test  # optional
+
+# Number of classes
+nc: 10
+
+# Class names
+names:
+  - dirt
+  - pens
+  - paper_and_notebooks
+  - keys
+  - usb_sticks
+  - other
+  - rulers
+  - business_cards
+  - scissors
+  - tapes
+
