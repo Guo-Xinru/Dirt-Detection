@@ -2,27 +2,9 @@
 
 A robotic vacuum dirt detection system using YOLOv11 object detection to identify dirt spots and office items on the floor.
 
+![](./figure/web.png)
+
 > For model training and dataset setup, see [train/README.md](train/README.md).
-
-## Project Structure
-
-```
-DirtDetection/
-├── train/                        # Training scripts and dataset config
-│   ├── main.py                   # YOLOv11 training script
-│   ├── dataset.yaml              # Dataset paths and class definitions
-│   └── README.md                 # Training reproduction guide
-├── yolo_detection_app/           # Web application
-│   ├── backend/                  # FastAPI inference server
-│   │   ├── main.py
-│   │   ├── requirements.txt
-│   │   └── models/               # Place best.pt here (see step 3)
-│   └── frontend/
-│       └── index.html            # Vue.js web interface
-└── figure/
-    └── web.png
-
-```
 
 ---
 
@@ -31,7 +13,7 @@ DirtDetection/
 ## 1. Clone the repo
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/DirtDetection.git
+git clone https://github.com/Guo-Xinru/Dirt-Detection.git
 ```
 
 ## 2. Install dependencies
@@ -76,5 +58,3 @@ Open `index.html` in the `yolo_detection_app/frontend` folder with Browser.
 - When the top-right status shows “backend connected”, the backend is ready.
 - You can see the upload interface.
 - Select an image to detect dirt and office items.
-
-![](./figure/web.png)
